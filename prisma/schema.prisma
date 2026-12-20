@@ -1,0 +1,189 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String?      @unique
+  name         String
+  passwordHash String?
+  avatarUrl    String?
+  phone        String?
+  upiId        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  memberships  TripMember[]
+  createdTrips Trip[]       @relation("TripCreator")
+  votes        Vote[]
+}
+
+model EmailOtp {
+  id        String   @id @default(cuid())
+  email     String
+  otpHash   String
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  consumed  Boolean  @default(false)
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+}
+
+model Trip {
+  id          String           @id @default(cuid())
+  groupCode   String           @unique
+  title       String
+  description String?
+  destination String
+  startDate   DateTime
+  endDate     DateTime
+  coverImage  String?
+  createdById String?
+  createdBy   User?            @relation("TripCreator", fields: [createdById], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  members     TripMember[]
+  itineraries DailyItinerary[]
+  expenses    Expense[]
+  media       Media[]
+  messages    Message[]
+  bookings    Booking[]
+
+  @@index([groupCode])
+}
+
+model TripMember {
+  id       String   @id @default(cuid())
+  tripId   String
+  trip     Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     String   @default("MEMBER") // ORGANIZER, MEMBER, VIEWER
+  joinedAt DateTime @default(now())
+
+  @@unique([tripId, userId])
+}
+
+model DailyItinerary {
+  id        String          @id @default(cuid())
+  tripId    String
+  trip      Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  dayNumber Int
+  date      DateTime
+  title     String?
+  stops     ItineraryStop[]
+
+  @@unique([tripId, dayNumber])
+}
+
+model ItineraryStop {
+  id               String         @id @default(cuid())
+  dailyItineraryId String
+  dailyItinerary   DailyItinerary @relation(fields: [dailyItineraryId], references: [id], onDelete: Cascade)
+  title            String
+  description      String?
+  timeSlot         String         @default("MORNING") // MORNING, AFTERNOON, EVENING
+  startTime        String?
+  locationName     String
+  latitude         Float?
+  longitude        Float?
+  estimatedCost    Float?         @default(0)
+  orderIndex       Int            @default(0)
+  isLocked         Boolean        @default(false)
+  category         String?        @default("Culture")
+  votes            Vote[]
+  createdAt        DateTime       @default(now())
+}
+
+model Vote {
+  id        String        @id @default(cuid())
+  stopId    String
+  stop      ItineraryStop @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  voteType  String        // UPVOTE, DOWNVOTE
+  createdAt DateTime      @default(now())
+
+  @@unique([stopId, userId])
+}
+
+model Booking {
+  id            String    @id @default(cuid())
+  tripId        String
+  trip          Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  type          String    // FLIGHT, TRAIN, HOTEL
+  provider      String
+  referenceNo   String?
+  title         String
+  subtitle      String?
+  timing        String?
+  price         Float     @default(0)
+  passengers    Int       @default(1)
+  status        String    @default("CONFIRMED")
+  createdAt     DateTime  @default(now())
+}
+
+model Media {
+  id             String   @id @default(cuid())
+  tripId         String
+  trip           Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  uploaderName   String
+  url            String
+  fileName       String
+  fileSize       Int      @default(0)
+  mimeType       String   @default("image/jpeg")
+  latitude       Float?
+  longitude      Float?
+  takenAt        String?
+  dayNumber      Int?     @default(1)
+  originalSize   String?
+  compressedSize String?
+  createdAt      DateTime @default(now())
+
+  @@index([tripId, dayNumber])
+}
+
+model Expense {
+  id        String         @id @default(cuid())
+  tripId    String
+  trip      Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  payerName String
+  title     String
+  amount    Float          @default(0)
+  currency  String         @default("INR")
+  category  String         @default("General")
+  date      String         @default("Today")
+  status    String         @default("PENDING")
+  splits    ExpenseSplit[]
+  createdAt DateTime       @default(now())
+}
+
+model ExpenseSplit {
+  id         String  @id @default(cuid())
+  expenseId  String
+  expense    Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  memberName String
+  amountOwed Float   @default(0)
+  isPaid     Boolean @default(false)
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  tripId     String
+  trip       Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  senderName String
+  avatar     String?  @default("⚡")
+  content    String
+  isSystem   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([tripId, createdAt])
+}
