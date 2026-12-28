@@ -125,10 +125,3 @@ Open **http://localhost:3000** in your browser.
 | `npm run build` | Build the production bundle |
 | `npm run start` | Start the production server |
 | `npm run lint` | Run ESLint |
-
----
-
-## Security Notes
-
-- Never commit `.env` or `prisma/dev.db` (both are listed in `.gitignore`).
-- In production, configure `OTP_SECRET` and either Gmail SMTP or Resend credentials.
